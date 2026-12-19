@@ -1,0 +1,122 @@
+name: Generate PDF Document Covers
+
+# Started by hand: Actions tab -> this workflow -> "Run workflow".
+# Reads PDFs already stored in fresh-documents, renders page one, and writes
+# thumbs/<document hash>.webp into the existing thumbnails bucket. Existing
+# covers are skipped, so every stopped or repeated run resumes cheaply.
+on:
+  workflow_dispatch:
+    inputs:
+      class:
+        description: "Class or group to generate"
+        type: choice
+        options:
+          - p7
+          - s4
+          - s6
+          - all-primary
+          - all-olevel
+          - all-alevel
+          - all-nursery
+          - all-general
+          - baby
+          - middle
+          - top
+          - p1
+          - p2
+          - p3
+          - p4
+          - p5
+          - p6
+          - s1
+          - s2
+          - s3
+          - s5
+          - all
+        default: p7
+      limit:
+        description: "How many PDFs to work through before sharding (0 = the whole selected class; use 20 for a test)"
+        required: false
+        default: "0"
+      dry_run:
+        description: "Render and check covers without uploading them"
+        type: boolean
+        default: false
+      overwrite:
+        description: "Render again even when the cover is already in the bucket"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generate-pdf-thumbnails
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: ${{ inputs.class }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]
+    defaults:
+      run:
+        working-directory: scripts/r2-migration
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the PDF renderer and WebP encoder
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils webp
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Refresh manifests from this checkout
+        run: node build-current-manifests.mjs
+
+      - name: Install the R2 upload library
+        run: bun install --frozen-lockfile
+
+      - name: Generate and upload PDF covers
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          # Use the matching access key and secret for a token that can write thumbnails.
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: thumbnails
+          R2_PUBLIC_BASE_URL: https://pub-7b75faf17883423fb426cb533f205a42.r2.dev
+          CLASS_FILTER: ${{ inputs.class }}
+          SHARD: ${{ matrix.shard }}
+          LIMIT: ${{ inputs.limit }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          OVERWRITE: ${{ inputs.overwrite }}
+          CONCURRENCY: 4
+          FETCH_TIMEOUT_MS: 120000
+          RENDER_TIMEOUT_MS: 60000
+          FETCH_ATTEMPTS: 3
+          WIDTH: 400
+          QUALITY: 80
+        run: |
+          if [ "$DRY_RUN" != "true" ]; then
+            test -n "$R2_ACCOUNT_ID" && test -n "$R2_ACCESS_KEY_ID" && test -n "$R2_SECRET_ACCESS_KEY" || { echo "Add R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in repository Actions secrets."; exit 1; }
+          fi
+          node generate-pdf-thumbnails.mjs
+
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-covers-${{ inputs.class }}-${{ strategy.job-index }}
+          path: scripts/r2-migration/reports/
+          if-no-files-found: ignore

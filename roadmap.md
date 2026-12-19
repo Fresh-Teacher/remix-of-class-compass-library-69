@@ -76,3 +76,9 @@
 - [x] Prepare every PDF page in a document-only print preview; explain unsupported formats and honour PDF printing restrictions.
 - [x] Verify focused tests and a real four-page Exodus PDF on desktop, plus the phone action layout.
 - [x] Confirm full regression tests (866 passed, 4 skipped), six focused printing checks, final build checks and four-page printed output.
+
+# Cloudflare migration workflows
+- [x] Import and adapt the four manual workflows with repository-only secrets.
+- [x] Refresh document and PDF cover lists from current catalogs, including all 329 Exodus documents.
+- [x] Check workflow syntax with actionlint, migration coverage, real PDF rendering and app resolver tests.
+- [ ] Owner: configure GitHub R2 secrets and run migrations; no uploads triggered here.

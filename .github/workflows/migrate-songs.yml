@@ -1,0 +1,92 @@
+name: Migrate Fresh Radio Songs to Cloudflare R2
+
+# Started by hand: Actions tab -> this workflow -> "Run workflow".
+# Copies the songs into the fresh-music bucket, most popular artists first.
+# Running it again only copies what is still missing, so a stopped run can
+# simply be restarted, and a test batch is never uploaded twice.
+on:
+  workflow_dispatch:
+    inputs:
+      songs:
+        description: "How many songs to copy, most popular first (0 = all 104,381 songs)"
+        required: false
+        default: "0"
+      max_gb:
+        description: "Stop after uploading this many GB in this run (0 = no limit)"
+        required: false
+        default: "0"
+      dry_run:
+        description: "Only check the source songs, upload nothing"
+        type: boolean
+        default: false
+      overwrite:
+        description: "Upload again even when the song is already in the bucket"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-songs
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: songs ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    # GitHub stops a job after 6 hours at most; a restart continues where it stopped.
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]
+    defaults:
+      run:
+        working-directory: scripts/r2-migration
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install the R2 upload library
+        run: bun install --frozen-lockfile
+
+      - name: Copy songs into R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          # A new Cloudflare token has a new ID: store it as the R2_ACCESS_KEY_ID secret.
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: fresh-music
+          R2_PUBLIC_BASE_URL: https://pub-c4490965054a47848aebc93781fbb89f.r2.dev
+          MANIFEST: songs
+          SHARD: ${{ matrix.shard }}
+          LIMIT: ${{ inputs.songs }}
+          MAX_GB: ${{ inputs.max_gb }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          OVERWRITE: ${{ inputs.overwrite }}
+          CONCURRENCY: 6
+          FETCH_TIMEOUT_MS: 180000
+          FETCH_ATTEMPTS: 3
+        run: |
+          if [ "$DRY_RUN" != "true" ]; then
+            test -n "$R2_ACCOUNT_ID" && test -n "$R2_ACCESS_KEY_ID" && test -n "$R2_SECRET_ACCESS_KEY" || { echo "Add R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in repository Actions secrets."; exit 1; }
+          fi
+          node migrate-images.mjs
+
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-songs-${{ strategy.job-index }}
+          path: scripts/r2-migration/reports/
+          if-no-files-found: ignore

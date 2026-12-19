@@ -7,7 +7,7 @@ const EXTENSIONS = new Set(['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.
 const SOURCE_HOSTS = new Set([
   'api.tutorview.net', 'docs.google.com', 'drive.google.com', 'drive.usercontent.google.com',
   'exoticnotes.com', 'raw.githubusercontent.com', 'sharebility.b-cdn.net', 'sharebility.net',
-  'teacher.ac', 'www.asbatdigitallibrary.org', 'www.mukalele.net',
+  'teacher.ac', 'www.asbatdigitallibrary.org', 'www.mukalele.net', 'exoduspublishers.org',
 ]);
 
 /** Public migrated objects only, never arbitrary R2 buckets or paths. */
@@ -24,6 +24,7 @@ function migratedSource(source: string) {
     const url = new URL(source);
     if (url.protocol !== 'https:' || url.username || url.password || url.port || !SOURCE_HOSTS.has(url.hostname)) return null;
     if (url.hostname === 'raw.githubusercontent.com' && !url.pathname.startsWith('/Fresh-Teacher/')) return null;
+    if (url.hostname === 'exoduspublishers.org' && (url.pathname !== '/view_resource.php' || !url.searchParams.get('id')?.endsWith('.pdf') || url.searchParams.get('download') !== 'true')) return null;
     return url;
   } catch { return null; }
 }
