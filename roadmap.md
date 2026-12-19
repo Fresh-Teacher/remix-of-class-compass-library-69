@@ -81,4 +81,5 @@
 - [x] Import and adapt the four manual workflows with repository-only secrets.
 - [x] Refresh document and PDF cover lists from current catalogs, including all 329 Exodus documents.
 - [x] Check workflow syntax with actionlint, migration coverage, real PDF rendering and app resolver tests.
-- [ ] Owner: configure GitHub R2 secrets and run migrations; no uploads triggered here.
+- [x] Restore the original account default, support repository ID variables, and report individual missing R2 credentials safely.
+- [ ] Owner: save a fresh matching R2 key pair in repository Actions settings and start a new migration run after sync; no uploads triggered here.

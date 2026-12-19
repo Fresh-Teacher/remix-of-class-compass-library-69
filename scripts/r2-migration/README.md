@@ -4,13 +4,20 @@ These four workflows run manually in **Fresh-Teacher/remix-of-class-compass-libr
 
 ## Required GitHub setup
 
-In that repository, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+The workflows default to the original Cloudflare bucket account. You no longer need to create `R2_ACCOUNT_ID` just to use those existing buckets. To override it, set `R2_ACCOUNT_ID` as a repository Actions secret or variable (a secret takes precedence).
 
-- `R2_ACCOUNT_ID`: your Cloudflare account ID.
-- `R2_ACCESS_KEY_ID`: the access key ID for your R2 S3 API token.
-- `R2_SECRET_ACCESS_KEY`: the matching secret access key.
+In **Fresh-Teacher/remix-of-class-compass-library-69 → Settings → Secrets and variables → Actions**, add:
 
-Use a matching key pair authorized for all three existing buckets: `fresh-documents`, `thumbnails`, and `fresh-music`. These are GitHub Actions secrets, not Lovable app secrets. No credentials are copied from another repository. Keep the existing bucket names and public addresses unless you also update the app's resolvers.
+- `R2_ACCESS_KEY_ID`: the access key ID for your current R2 S3 API token, as a repository secret or variable.
+- `R2_SECRET_ACCESS_KEY`: that same token's matching secret access key, as a **repository secret only**.
+
+Do not reuse the other repository's old access key ID with a newly generated secret. Both values must belong to the same token. Revoke any credentials shared in chat and use a fresh pair.
+
+Use a matching key pair authorized for all three existing buckets: `fresh-documents`, `thumbnails`, and `fresh-music`. These are GitHub Actions settings, not Lovable app secrets. Personal account settings and environment secrets are not automatically available to these jobs; these workflows do not select an environment. Keep the existing bucket names and public addresses unless you also update the app's resolvers.
+
+Before uploading, the shared check reports **each missing setting by name**, without printing values, and links directly to this repository's Actions settings. A dry run does not require credentials and does not verify R2 authentication. Removing a check cannot make an absent or mismatched key pair authenticate.
+
+After this change syncs, start a **new workflow run** on the updated branch rather than re-running an older failed run, which may use the older workflow definition.
 
 ## Recommended run order
 

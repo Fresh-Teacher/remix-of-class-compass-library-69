@@ -73,9 +73,10 @@ jobs:
       - name: Copy images into R2
         if: inputs.only == 'all' || inputs.only == matrix.manifest
         env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          # Keep the original bucket account unless this repository overrides it.
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID || 'e4ba93e271c09f884cdba8b98d7e1060' }}
           # A new Cloudflare token has a new ID: store it as the R2_ACCESS_KEY_ID secret.
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || vars.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET_NAME: thumbnails
           R2_PUBLIC_BASE_URL: https://pub-7b75faf17883423fb426cb533f205a42.r2.dev
@@ -87,9 +88,7 @@ jobs:
           FETCH_TIMEOUT_MS: 15000
           FETCH_ATTEMPTS: 2
         run: |
-          if [ "$DRY_RUN" != "true" ]; then
-            test -n "$R2_ACCOUNT_ID" && test -n "$R2_ACCESS_KEY_ID" && test -n "$R2_SECRET_ACCESS_KEY" || { echo "Add R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in repository Actions secrets."; exit 1; }
-          fi
+          bash check-r2-settings.sh
           node migrate-images.mjs
 
       - name: Save the report
